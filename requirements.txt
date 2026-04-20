@@ -1,0 +1,9 @@
+requirements
+---
+
+# 📦 3. requirements.txt
+
+```txt
+openai
+gTTS
+git+https://github.com/openai/whisper.git

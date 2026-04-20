@@ -1,0 +1,107 @@
+python
+
+# 🎙️ AI Voice Assistant
+
+# =============================
+# 1. AUDIO RECORDING (BROWSER)
+# =============================
+
+from IPython.display import Audio, display, Javascript
+from google.colab import output
+from base64 import b64decode
+
+RECORD = """
+const sleep  = time => new Promise(resolve => setTimeout(resolve, time))
+const b2text = blob => new Promise(resolve => {
+  const reader = new FileReader()
+  reader.onloadend = e => resolve(e.srcElement.result)
+  reader.readAsDataURL(blob)
+})
+var record = time => new Promise(async resolve => {
+  stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+  recorder = new MediaRecorder(stream)
+  chunks = []
+  recorder.ondataavailable = e => chunks.push(e.data)
+  recorder.start()
+  await sleep(time)
+  recorder.onstop = async ()=>{
+    blob = new Blob(chunks)
+    text = await b2text(blob)
+    resolve(text)
+  }
+  recorder.stop()
+})
+"""
+
+def record(sec=5):
+    display(Javascript(RECORD))
+    js_result = output.eval_js(f'record({sec * 1000})')
+    audio = b64decode(js_result.split(',')[1])
+    file_name = 'request_audio.wav'
+    with open(file_name, 'wb') as f:
+        f.write(audio)
+    return file_name
+
+print("🎤 Recording...")
+audio_file = record()
+display(Audio(audio_file))
+
+
+# =============================
+# 2. SPEECH-TO-TEXT (WHISPER)
+# =============================
+
+!pip install -q git+https://github.com/openai/whisper.git
+
+import whisper
+
+model = whisper.load_model("small")
+
+print("🧠 Transcribing...")
+result = model.transcribe(audio_file, fp16=False)
+transcription = result["text"]
+
+print("📝 Transcription:")
+print(transcription)
+
+
+# =============================
+# 3. CHATGPT RESPONSE
+# =============================
+
+!pip install -q openai
+
+import os
+from openai import OpenAI
+
+client = OpenAI(api_key="YOUR_API_KEY_HERE")  # ⚠️ replace locally
+
+print("🤖 Generating response...")
+
+response = client.chat.completions.create(
+    model="gpt-4o-mini",
+    messages=[
+        {"role": "user", "content": transcription}
+    ]
+)
+
+chatgpt_response = response.choices[0].message.content
+
+print("💬 AI Response:")
+print(chatgpt_response)
+
+
+# =============================
+# 4. TEXT-TO-SPEECH (gTTS)
+# =============================
+
+!pip install -q gTTS
+
+from gtts import gTTS
+
+tts = gTTS(text=chatgpt_response, lang='en')
+response_audio = "response_audio.wav"
+tts.save(response_audio)
+
+print("🔊 Playing response...")
+display(Audio(response_audio, autoplay=True))
